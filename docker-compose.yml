@@ -1,0 +1,92 @@
+version: "3.9"
+
+services:
+
+  mysql:
+    image: mysql:8
+    container_name: exm_mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: eventdb
+      MYSQL_USER: exmuser
+      MYSQL_PASSWORD: exmpass
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - exm_net
+
+  eureka-server:
+    build: ./eureka-register/eureka-register
+    container_name: exm_eureka
+    ports:
+      - "8761:8761"
+    depends_on:
+      - mysql
+    networks:
+      - exm_net
+
+  api-gateway:
+    build: ./apiGateWay2/apiGateWay2
+    container_name: exm_gateway
+    ports:
+      - "8762:8762"
+    depends_on:
+      - eureka-server
+    networks:
+      - exm_net
+
+  ms-evenement:
+    build: ./ms-evenement
+    container_name: exm_evenement
+    ports:
+      - "8081:8081"
+    depends_on:
+      - mysql
+      - eureka-server
+    networks:
+      - exm_net
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/eventdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+
+  ms-participant:
+    build: ./ms-participant
+    container_name: exm_participant
+    ports:
+      - "8082:8082"
+    depends_on:
+      - mysql
+      - eureka-server
+    networks:
+      - exm_net
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/eventdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+
+  ms-inscription:
+    build: ./ms-inscription
+    container_name: exm_inscription
+    ports:
+      - "8083:8083"
+    depends_on:
+      - mysql
+      - eureka-server
+      - ms-evenement
+      - ms-participant
+    networks:
+      - exm_net
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:mysql://mysql:3306/eventdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - SPRING_DATASOURCE_USERNAME=root
+      - SPRING_DATASOURCE_PASSWORD=root
+
+volumes:
+  mysql_data:
+
+networks:
+  exm_net:
+    driver: bridge
